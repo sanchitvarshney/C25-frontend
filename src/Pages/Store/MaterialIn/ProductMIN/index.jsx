@@ -185,6 +185,7 @@ export default function ProductMIN() {
   const hasIncompleteMaterialRow = (rows) =>
     (rows || []).some(
       (row) =>
+        !row?.component ||
         !row?.orderqty ||
         Number(row?.orderqty) <= 0 ||
         !row?.orderrate ||
@@ -1022,7 +1023,7 @@ export default function ProductMIN() {
           getProductOptions,
           asyncOptions,
           selectLoading,
-         
+          isValid,
         ),
       width: 400,
     },
