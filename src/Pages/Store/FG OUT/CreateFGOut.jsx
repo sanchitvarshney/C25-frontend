@@ -20,6 +20,7 @@ const CreateFGOut = () => {
   const options = [
     { label: "Sale", value: "SL001" },
     { label: "Replacement", value: "REPL" },
+     { label: "Debit", value: "DEBT01" },
     { label: "Other", value: "OT001" },
   ];
   const [asyncOptions, setAsyncOptions] = useState([]);
