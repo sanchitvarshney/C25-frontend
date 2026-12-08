@@ -566,7 +566,7 @@ export default function ProductMIN() {
       if (value) {
         setPageLoading(true);
         const response = await imsAxios.get(
-          `jobwork/fetchProductData4Table?key=${ value ?? value?.key}`,
+          `fgMIN/fetchProductData4FG?key=${ value ?? value?.key}&type=${ form.getFieldValue("vendorType") ?? "" }`,
         );
         setPageLoading(false);
 
