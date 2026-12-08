@@ -22,8 +22,8 @@ export const componentCell = (
     onChange={(value) => {
       inputHandler("component", value, row.id);
     }}
+
     selectLoading={selectLoading}
-    labelInValue
     loadOptions={getComponentDetail}
     optionsState={asyncOptions}
     showError={isValid}

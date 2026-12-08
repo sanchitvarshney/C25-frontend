@@ -229,8 +229,7 @@ function MaterialTransfer({ type }) {
         !r.componentName ||
         !r.qty ||
         Number(r.qty) <= 0 ||
-        !r.comment ||
-        !r.restDetail?.avr_rate,
+        !r.comment
     );
 
   const submitHandler = async () => {
@@ -253,7 +252,7 @@ function MaterialTransfer({ type }) {
     const tolocations = rows.map(() => allData.dropLoc);
     const qtys = rows.map((r) => r.qty);
     const comments = rows.map((r) => r.comment || "");
-    const rates = rows.map((r) => r.restDetail?.avr_rate || "");
+    const rates = rows.map((r) => r.restDetail?.avr_rate || "0");
 
     setLoading(true);
     const response = await imsAxios.post(
@@ -596,14 +595,9 @@ function MaterialTransfer({ type }) {
                           </Field>
                         </td>
                         <td style={{ width: "14vw" }}>
-                          <Field
-                            attr="required | Rate not available"
-                            value={r?.restDetail?.avr_rate}
-                            showValidation={isValid}
-                            treatZeroAsEmpty
-                          >
+                        
                             <Input disabled value={r?.restDetail?.avr_rate} />
-                          </Field>
+                        
                         </td>
                         <td style={{ width: "24vw" }}>
                           <Field
