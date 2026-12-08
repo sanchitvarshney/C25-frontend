@@ -566,7 +566,7 @@ export default function ProductMIN() {
       if (value) {
         setPageLoading(true);
         const response = await imsAxios.get(
-          `jobwork/fetchProductData4Table?key=${value?.key}`,
+          `jobwork/fetchProductData4Table?key=${ value ?? value?.key}`,
         );
         setPageLoading(false);
 
