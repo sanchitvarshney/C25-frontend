@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { v4 } from "uuid";
 import AddComponent from "./AddComponents";
+import VendorQuotations from "./VendorQuotations";
 import { useToast } from "../../../hooks/useToast.js";
 import AddVendorSideBar from "./AddVendorSideBar";
 import CreateCostModal from "./CreateCostModal";
@@ -105,6 +106,10 @@ export default function CreatePo() {
   const [showQtyWarning, setShowQtyWarning] = useState(false);
   const [qtyWarningData, setQtyWarningData] = useState(null);
   const [pendingPOData, setPendingPOData] = useState(null);
+  // "BOM" = normal PR (default). "NB" = Without BOM: multi-vendor quotation, two-step approval
+  const [prMode, setPrMode] = useState("BOM");
+  const [nbPOData, setNbPOData] = useState(null);
+  const [quotationLoading, setQuotationLoading] = useState(false);
   const [pprOptions, setPprOptions] = useState([]);
   const [isPPRLoading, setIsPPRLoading] = useState(false);
   const [poCurrencies, setPoCurrencies] = useState([]);
@@ -544,9 +549,52 @@ export default function CreatePo() {
       return;
     }
 
+    if (prMode === "NB") {
+      // Without BOM: collect vendor quotations first (tab 3)
+      setNbPOData(newPo);
+      setActiveTab("3");
+      return;
+    }
     setShowSubmitConfirm(newPo);
   };
-  const submitHandler = async (confirmQtyExceed = false) => {
+
+  // Without BOM: send the PR data + vendor quotations for step-1 approval
+  const submitQuotation = async (vendors, files) => {
+    if (!nbPOData) {
+      showToast("PR data missing. Please try again.", "error");
+      return;
+    }
+    const finalPOData = buildFinalPOData(nbPOData);
+    const formData = new FormData();
+    formData.append("payload", JSON.stringify(finalPOData));
+    formData.append("vendors", JSON.stringify(vendors));
+    formData.append("pocostcenter", finalPOData.pocostcenter ?? "");
+    files.forEach((file, i) => formData.append(`file_${i}`, file));
+
+    setQuotationLoading(true);
+    try {
+      const response = await imsAxios.post(
+        "/purchaseOrder/quotation/create",
+        formData,
+      );
+      if (response?.success) {
+        showToast(response.message, "success");
+        setNbPOData(null);
+        setPrMode("BOM");
+        resetFunction();
+        rowsReset();
+        setActiveTab("1");
+      } else {
+        showToast(response?.message || "Failed to send quotation", "error");
+      }
+    } catch (error) {
+      showToast(error?.message || "Failed to send quotation", "error");
+    } finally {
+      setQuotationLoading(false);
+    }
+  };
+  // Builds the createPO payload from the latest form values + stored component data
+  const buildFinalPOData = (storedPOData) => {
     const formValues = form.getFieldsValue();
     const formProjectName = form.getFieldValue("project_name");
 
@@ -655,13 +703,6 @@ export default function CreatePo() {
           ? formValues.pocreatetype
           : newPurchaseOrder.pocreatetype,
     };
-    const storedPOData = pendingPOData || showSubmitConfirm;
-    if (!storedPOData) {
-      showToast("PR data missing. Please try again.", "error");
-      setSubmitLoading(false);
-      return;
-    }
-
     // Merge latest form values with stored component data
     const finalPOData = {
       ...storedPOData,
@@ -730,6 +771,17 @@ export default function CreatePo() {
           ? currentPurchaseOrder.customDeliveryTerm
           : currentPurchaseOrder.termscondition,
     };
+    return finalPOData;
+  };
+
+  const submitHandler = async (confirmQtyExceed = false) => {
+    const storedPOData = pendingPOData || showSubmitConfirm;
+    if (!storedPOData) {
+      showToast("PR data missing. Please try again.", "error");
+      setSubmitLoading(false);
+      return;
+    }
+    const finalPOData = buildFinalPOData(storedPOData);
 
     setSubmitLoading(true);
     try {
@@ -1693,6 +1745,25 @@ export default function CreatePo() {
                                   options={POoption}
                                   showError={isValid}
                                   message="Please Select a PR Type!"
+                                />
+                              </Form.Item>
+                            </Col>
+
+                            {/* With BOM (normal) / Without BOM (vendor quotations + 2-step approval) */}
+                            <Col span={8}>
+                              <Form.Item label="PR Mode">
+                                <Radio.Group
+                                  value={prMode}
+                                  onChange={(e) => {
+                                    setPrMode(e.target.value);
+                                    setNbPOData(null);
+                                  }}
+                                  optionType="button"
+                                  buttonStyle="solid"
+                                  options={[
+                                    { label: "With BOM", value: "BOM" },
+                                    { label: "Without BOM", value: "NB" },
+                                  ]}
                                 />
                               </Form.Item>
                             </Col>
@@ -2802,6 +2873,44 @@ export default function CreatePo() {
                   </div>
                 ),
               },
+              ...(prMode === "NB"
+                ? [
+                    {
+                      key: "3",
+                      label: "Vendor Quotations",
+                      disabled: activeTab !== "3",
+                      children: (
+                        <VendorQuotations
+                          rows={rowCount}
+                          headerVendor={{
+                            vendor_code:
+                              newPurchaseOrder.vendorname?.value ??
+                              newPurchaseOrder.vendorname,
+                            vendor_name:
+                              newPurchaseOrder.vendorname?.label ??
+                              newPurchaseOrder.vendorname?.text ??
+                              "",
+                            vendor_branch: newPurchaseOrder.vendorbranch,
+                            vendor_branch_label:
+                              vendorBranches.find(
+                                (b) => b.value === newPurchaseOrder.vendorbranch,
+                              )?.text ?? newPurchaseOrder.vendorbranch,
+                            vendor_address: newPurchaseOrder.vendoraddress,
+                            gsttype:
+                              newPurchaseOrder.billCode ===
+                              newPurchaseOrder.venCode
+                                ? "L"
+                                : "I",
+                          }}
+                          billCode={newPurchaseOrder.billCode}
+                          loading={quotationLoading}
+                          onBack={() => setActiveTab("2")}
+                          onSubmit={submitQuotation}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
         </div>
