@@ -14,7 +14,9 @@ import MyButton from "../../../Components/MyButton";
 import Field from "../../../Components/Field.jsx";
 import useApi from "../../../hooks/useApi.ts";
 import { getVendorOptions } from "../../../api/general.ts";
-import { convertSelectOptions } from "../../../utils/general.ts";
+import { convertSelectOptions, downloadFromLink } from "../../../utils/general.ts";
+import { GridActionsCellItem } from "@mui/x-data-grid";
+import { downloadAttachement } from "../../../api/store/material-in";
 
 const wiseOptions = [
   { text: "Date Wise", value: "M" },
@@ -69,7 +71,32 @@ const FgTransactionIn = () => {
     }
   };
 
+  const handleDownloadAttachement = async (transactionId) => {
+    const response = await executeFun(
+      () => downloadAttachement(transactionId),
+      "download",
+    );
+    if (response?.success) {
+      downloadFromLink(response.data.url);
+    }
+  };
+
   const columns = [
+    {
+      field: "actions",
+      headerName: "",
+      type: "actions",
+      width: 30,
+      getActions: ({ row }) => [
+        <GridActionsCellItem
+          key="download-attachment"
+          showInMenu
+          onClick={() => handleDownloadAttachement(row.TRANSACTION)}
+          disabled={row.invoiceStatus == false}
+          label="Download Attachement"
+        />,
+      ],
+    },
     { headerName: "Sr. No", field: "index", width: 80 },
     {
       headerName: "Date",
@@ -78,13 +105,13 @@ const FgTransactionIn = () => {
       renderCell: ({ row }) => <ToolTipEllipses text={row.DATE} />,
     },
     { headerName: "Transaction Type", field: "TYPE", width: 120 },
-    { headerName: "SKU", field: "SKU", width: 120 },
+    { headerName: "SKU", field: "PART", width: 120 },
     {
       headerName: "Product",
-      field: "PRODUCT",
+      field: "COMPONENT",
       minWidth: 250,
       flex: 1,
-      renderCell: ({ row }) => <ToolTipEllipses text={row.PRODUCT} />,
+      renderCell: ({ row }) => <ToolTipEllipses text={row.COMPONENT} />,
     },
     { headerName: "In Location", field: "LOCATION", width: 150 },
     { headerName: "Rate", field: "RATE", width: 100 },
@@ -189,7 +216,7 @@ const FgTransactionIn = () => {
       </Row>
       <div style={{ height: "calc(100% - 20px)", marginTop: 10 }}>
         <MyDataTable
-          loading={loading === "fetch"}
+          loading={loading === "fetch" || loading1("download")}
           rows={rows}
           columns={columns}
         />
