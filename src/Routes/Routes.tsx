@@ -8,6 +8,7 @@ import {
   LoginOtp,
   // MaterialTransaction,
   TransactionIn,
+  FgTransactionIn,
   TransactionOut,
   CompletedFG,
   JwRmConsumption,
@@ -408,6 +409,10 @@ const Routes = [
   {
     path: "/reports/transaction-in",
     main: () => <TransactionIn />,
+  },
+  {
+    path: "/reports/fg-transaction-in",
+    main: () => <FgTransactionIn />,
   },
   {
     path: "/reports/transaction-out",

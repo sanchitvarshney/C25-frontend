@@ -55,6 +55,7 @@ export { default as UpdateComponent } from "./Master/Components/material/UpdateC
 export { default as Services } from "../Pages/Master/Components/services/index.jsx";
 export { default as StockControl } from "../Pages/Master/Components/stockControl/index.jsx";
 export { default as TransactionIn } from "./Store/Transaction/TransactionIn";
+export { default as FgTransactionIn } from "./Store/Transaction/FgTransactionIn";
 export { default as TransactionOut } from "./Store/Transaction/TransactionOut";
 export { default as CompletedFG } from "./Store/FoodGoods/CompletedFG";
 export { default as PendingFG } from "./Store/FoodGoods/PendingFG.jsx";

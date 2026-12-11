@@ -706,6 +706,7 @@ const links = [
       routeName: "MIN Register",
       routePath: "/reports/transaction-in",
     },
+  
     {
       routeName: "RM Issue Register",
       routePath: "/reports/transaction-out",
@@ -717,6 +718,10 @@ const links = [
     {
       routeName: "JW RM Consumption Report",
       routePath: "/jw-rm-consumption-report",
+    },
+      {
+      routeName: "FG MIN Register",
+      routePath: "/reports/fg-transaction-in",
     },
   ],
   // reports r1-r14 links
