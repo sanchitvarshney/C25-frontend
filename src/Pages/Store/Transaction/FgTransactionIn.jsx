@@ -24,9 +24,16 @@ const wiseOptions = [
   { text: "FG MIN Wise", value: "MIN" },
 ];
 
+const vendorTypeOptions = [
+  { text: "Vendor", value: "v01" },
+  { text: "Sales Return", value: "s01" },
+  { text: "Other", value: "o01" },
+];
+
 const FgTransactionIn = () => {
   const { showToast } = useToast();
   const [wise, setWise] = useState("M");
+  const [vendorType, setVendorType] = useState("v01");
   const [searchInput, setSearchInput] = useState("");
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -55,7 +62,7 @@ const FgTransactionIn = () => {
     setIsValid(false);
     setLoading("fetch");
     const response = await imsAxios.get(
-      `/fgMIN/fgTransactionIn?data=${encodeURIComponent(data)}&type=${wise}`,
+      `/fgMIN/fgTransactionIn?data=${encodeURIComponent(data)}&type=${wise}&vendor_type=${vendorType}`,
     );
     setLoading(false);
     if (response.success) {
@@ -150,6 +157,16 @@ const FgTransactionIn = () => {
     <div style={{ height: "calc(100vh - 140px)", padding: "10px" }}>
       <Row justify="space-between">
         <Space>
+          <div style={{ width: 150 }}>
+            <MySelect
+              options={vendorTypeOptions}
+              onChange={(e) => {
+                setVendorType(e);
+                setRows([]);
+              }}
+              value={vendorType}
+            />
+          </div>
           <div style={{ width: 150 }}>
             <MySelect
               options={wiseOptions}
