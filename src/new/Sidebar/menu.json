@@ -1470,6 +1470,13 @@
                     "isShown": true
                   },
                   {
+                    "key": "B411fg",
+                    "label": "FG MIN Register",
+                    "icon": "ListIcon",
+                    "path": "/reports/fg-transaction-in",
+                    "isShown": true
+                  },
+                  {
                     "key": "B412",
                     "label": "RM Issue Register",
                     "icon": "OutputIcon",
