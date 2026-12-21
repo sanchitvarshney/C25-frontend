@@ -72,6 +72,7 @@ export default function JwInwordModal({ editModal, setEditModal }) {
   const [consumptionStep, setConsumptionStep] = useState("details");
   const [consumptionMode, setConsumptionMode] = useState("");
   const [excelRows, setExcelRows] = useState([]);
+  const [rateMismatch, setRateMismatch] = useState(null);
   const { executeFun, loading: loading1 } = useApi();
   const getFetchData = async () => {
     setModalLoad("fetch", true);
@@ -258,6 +259,45 @@ export default function JwInwordModal({ editModal, setEditModal }) {
     const pending = Number(row.pendingStock);
     if (row.rqdQty === "" || row.rqdQty == null) return false;
     return !Number.isNaN(rqd) && !Number.isNaN(pending) && rqd > pending;
+  };
+
+  const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+  const getPerPieceRate = (row) => {
+    const orderQty = Number(mainData[0]?.orderqty);
+    if (!orderQty) return 0;
+    return (
+      ((Number(row.rqdQty) || 0) * (Number(row.last_rate) || 0)) / orderQty
+    );
+  };
+
+  const getRateCheck = () => {
+    const rows = bomList.map((r) => ({
+      ...r,
+      consumptionValue: (Number(r.rqdQty) || 0) * (Number(r.last_rate) || 0),
+      perPieceRate: getPerPieceRate(r),
+    }));
+    const calculatedRate = round2(
+      rows.reduce((sum, r) => sum + r.perPieceRate, 0),
+    );
+    const enteredRate = round2(mainData[0]?.rate);
+    const difference = round2(enteredRate - calculatedRate);
+    return {
+      rows,
+      calculatedRate,
+      enteredRate,
+      difference,
+      isMatch: difference === 0,
+    };
+  };
+
+  const handleSaveClick = () => {
+    const check = getRateCheck();
+    if (!check.isMatch) {
+      setRateMismatch(check);
+      return;
+    }
+    setUploadClicked(true);
   };
 
   const formatBomRows = (rows = []) =>
@@ -613,6 +653,7 @@ export default function JwInwordModal({ editModal, setEditModal }) {
       width: 180,
       renderCell: ({ row }) => <Input disabled value={row.last_rate} />,
     },
+   
     {
       field: "pendingStock",
       headerName: "JW Pending Stock",
@@ -933,21 +974,56 @@ export default function JwInwordModal({ editModal, setEditModal }) {
   ];
 
   const renderLeftInfo = () => (
-    <Card type="inner" title={header?.jobworkID} style={{ height: "100%" }}>
-      <Row gutter={[0, 10]}>
+    <Card
+      type="inner"
+      size="small"
+      title={header?.jobworkID}
+      style={{
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        borderRadius: 12,
+        overflow: "hidden",
+      }}
+      styles={{
+        body: {
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          padding: 12,
+        },
+      }}
+    >
+      <Row gutter={[0, 8]}>
         {infoItems.map((item) => (
           <Col span={24} key={item.label}>
-            <Typography.Text strong style={{ fontSize: 12 }}>
-              {item.label}:{" "}
-            </Typography.Text>
-            <Typography.Text style={{ fontSize: 12 }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: "#8c8c8c",
+                lineHeight: "16px",
+              }}
+            >
+              {item.label}
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                lineHeight: "18px",
+                wordBreak: "break-word",
+              }}
+            >
               {item.value || "--"}
-            </Typography.Text>
+            </div>
           </Col>
         ))}
         <Col span={24}>
+          <div
+            style={{ borderTop: "1px solid #f0f0f0", margin: "4px 0 8px" }}
+          />
           <Form size="small" layout="vertical">
-            <Form.Item label="E-Way Bill No.">
+            <Form.Item label="E-Way Bill No." style={{ marginBottom: 8 }}>
               <Field
                 attr="required | E-Way Bill No. is required"
                 value={eWayBill}
@@ -959,7 +1035,10 @@ export default function JwInwordModal({ editModal, setEditModal }) {
             </Form.Item>
           </Form>
           <Form size="small" layout="vertical">
-            <Form.Item label="Challan Date" style={{ width: "100%" }}>
+            <Form.Item
+              label="Challan Date"
+              style={{ width: "100%", marginBottom: 8 }}
+            >
               <SingleDatePicker
                 size="medium"
                 value={challanDate}
@@ -988,7 +1067,10 @@ export default function JwInwordModal({ editModal, setEditModal }) {
               Scan with QR Code
             </Typography.Text>
             <Form size="small" layout="vertical" style={{ marginTop: 5 }}>
-              <Form.Item label="Acknowledgment Number">
+              <Form.Item
+                label="Acknowledgment Number"
+                style={{ marginBottom: 0 }}
+              >
                 <Input
                   size="small"
                   style={{ width: "100%" }}
@@ -1454,7 +1536,7 @@ export default function JwInwordModal({ editModal, setEditModal }) {
               <Button
                 type="primary"
                 size="large"
-                onClick={() => setUploadClicked(true)}
+                onClick={handleSaveClick}
                 loading={modalUploadLoad}
                 style={{ borderRadius: 10, minWidth: 130 }}
               >
@@ -1548,7 +1630,7 @@ export default function JwInwordModal({ editModal, setEditModal }) {
                 style={{ height: "100%", minHeight: 0, position: "relative" }}
               >
                 {renderModalLoader()}
-                <Col span={6} style={{ height: "100%", overflow: "auto" }}>
+                <Col span={6} style={{ height: "100%", minHeight: 0 }}>
                   {renderLeftInfo()}
                 </Col>
                 <Col
@@ -1738,7 +1820,7 @@ export default function JwInwordModal({ editModal, setEditModal }) {
                             <Button
                               style={{ marginLeft: 4 }}
                               type="primary"
-                              onClick={() => setUploadClicked(true)}
+                              onClick={handleSaveClick}
                               // loading={loading}
                               loading={modalUploadLoad}
                             >
@@ -1825,6 +1907,222 @@ export default function JwInwordModal({ editModal, setEditModal }) {
                 </div>
               </Card>
             </Form>
+          </Modal>
+          <Modal
+            open={!!rateMismatch}
+            width={980}
+            centered
+            maskClosable={false}
+            title={
+              <Space>
+                <CloseCircleFilled style={{ color: "#ff4d4f" }} />
+                <span>Rate Mismatch</span>
+              </Space>
+            }
+            onCancel={() => setRateMismatch(null)}
+            styles={{
+              body: {
+                maxHeight: "calc(100vh - 220px)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                overflow: "hidden",
+              },
+            }}
+            footer={
+              <Space>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Correct the rate on the details step to continue.
+                </Typography.Text>
+                <Button type="primary" onClick={() => setRateMismatch(null)}>
+                  OK, Review
+                </Button>
+              </Space>
+            }
+          >
+            {rateMismatch && (
+              <>
+                <div
+                  style={{
+                    padding: "8px 12px",
+                    borderRadius: 8,
+                    background: "#fff1f0",
+                    border: "1px solid #ffccc7",
+                    color: "#cf1322",
+                    fontSize: 13,
+                  }}
+                >
+                  Entered rate does not match the calculated consumption rate
+                  per piece (Σ Rqd Qty × Last Rate ÷ Order Qty{" "}
+                  {mainData[0]?.orderqty}). Documents can be uploaded only
+                  when both rates are equal.
+                </div>
+                <Row gutter={12}>
+                  {[
+                    {
+                      label: "Inward Rate",
+                      value: rateMismatch.enteredRate,
+                      color: "#1677ff",
+                      bg: "#e6f4ff",
+                    },
+                
+                  ].map((s) => (
+                    <Col span={8} key={s.label}>
+                      <div
+                        style={{
+                          background: s.bg,
+                          borderRadius: 10,
+                          padding: "10px 14px",
+                        }}
+                      >
+                        <div style={{ fontSize: 12, color: "#595959" }}>
+                          {s.label}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 22,
+                            fontWeight: 700,
+                            color: s.color,
+                          }}
+                        >
+                          {s.value}
+                        </div>
+                      </div>
+                    </Col>
+                  ))}
+                </Row>
+                <div
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    overflow: "auto",
+                    border: "1px solid #f0f0f0",
+                    borderRadius: 10,
+                  }}
+                >
+                  <table
+                    style={{
+                      width: "100%",
+                      borderCollapse: "collapse",
+                      fontSize: 12,
+                    }}
+                  >
+                    <thead>
+                      <tr>
+                        {[
+                          ["#", "left"],
+                          ["Part Code", "left"],
+                          ["Part Name", "left"],
+                          ["Last Rate", "right"],
+                          ["Difference", "right"],
+                        ].map(([h, align]) => (
+                          <th
+                            key={h}
+                            style={{
+                              position: "sticky",
+                              top: 0,
+                              zIndex: 1,
+                              background: "#fafafa",
+                              borderBottom: "1px solid #f0f0f0",
+                              padding: "8px 10px",
+                              textAlign: align,
+                              fontWeight: 600,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rateMismatch.rows.map((r, idx) => {
+                        const rowDiff = round2(
+                          round2(r.perPieceRate) - round2(r.last_rate),
+                        );
+                        return (
+                        <tr
+                          key={r.id}
+                          style={{
+                            background: idx % 2 ? "#fcfcfc" : "#fff",
+                          }}
+                        >
+                          {[
+                            [r.id, "left"],
+                            [r.partNo, "left"],
+                            [r.partName, "left"],
+                            [r.last_rate, "right"],
+                            [
+                              <Typography.Text
+                                key="diff"
+                                strong
+                                style={{
+                                  fontSize: 12,
+                                  color: rowDiff === 0 ? "#389e0d" : "#cf1322",
+                                }}
+                              >
+                                {rowDiff > 0 ? `+${rowDiff}` : rowDiff}
+                              </Typography.Text>,
+                              "right",
+                            ],
+                          ].map(([v, align], i) => (
+                            <td
+                              key={i}
+                              style={{
+                                borderBottom: "1px solid #f5f5f5",
+                                padding: "6px 10px",
+                                textAlign: align,
+                                maxWidth: i === 2 ? 280 : undefined,
+                              }}
+                            >
+                              {v ?? "--"}
+                            </td>
+                          ))}
+                        </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td
+                          colSpan={4}
+                          style={{
+                            position: "sticky",
+                            bottom: 0,
+                            background: "#f6ffed",
+                            padding: "8px 10px",
+                            textAlign: "right",
+                            fontWeight: 700,
+                          }}
+                        >
+                          Total Rate / Pc
+                        </td>
+                        <td
+                          style={{
+                            position: "sticky",
+                            bottom: 0,
+                            background: "#f6ffed",
+                            padding: "8px 10px",
+                            textAlign: "right",
+                            fontWeight: 700,
+                            color: "#389e0d",
+                          }}
+                        >
+                          {rateMismatch.calculatedRate}
+                        </td>
+                        <td
+                          style={{
+                            position: "sticky",
+                            bottom: 0,
+                            background: "#f6ffed",
+                          }}
+                        />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </>
+            )}
           </Modal>
         </>
       </Drawer>
