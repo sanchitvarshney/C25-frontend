@@ -405,8 +405,10 @@ const links = [
   ],
   // vendor master links
   [
+      { routeName: "Vendor Request", routePath: "/vendor/vendor-requests" }, 
      { routeName: "Add Vendor", routePath: "/create-vendor" },
     { routeName: "Vendor", routePath: "/vendor" },
+    
    
   ],
   // MR approved transactionlinks

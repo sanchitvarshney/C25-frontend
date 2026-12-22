@@ -731,6 +731,13 @@
                 "children": [
                   {
                     "key": "B191",
+                    "label": "Vendor Request",
+                    "icon": "BusinessIcon",
+                    "path": "/vendor/vendor-requests",
+                    "isShown": true
+                  },
+                  {
+                    "key": "B192",
                     "label": "Add Vendor",
                     "icon": "BusinessIcon",
                     "path": "/create-vendor",

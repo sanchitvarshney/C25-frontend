@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "../../../hooks/useToast.js";
 import {
   Row,
@@ -9,7 +10,20 @@ import {
   Divider,
   Modal,
   InputNumber,
+  Alert,
+  Button,
+  Card,
+  Space,
+  Spin,
+  Tag,
+  Typography,
 } from "antd";
+import {
+  EyeOutlined,
+  ExportOutlined,
+  FilePdfOutlined,
+  ArrowLeftOutlined,
+} from "@ant-design/icons";
 import MyAsyncSelect from "../../../Components/MyAsyncSelect";
 import Field from "../../../Components/Field";
 import NavFooter from "../../../Components/NavFooter";
@@ -51,8 +65,80 @@ const transactionTypeOptions = [
   { text: "N/A", value: "na" },
 ];
 
+const REQUEST_DOC_LABELS = {
+  pan: "PAN",
+  gst: "GST Certificate",
+  msme: "MSME Certificate",
+  cancelled_cheque: "Cancelled Cheque",
+};
+
+// Match an API value to a select option by value or label (case-insensitive),
+// e.g. "e-Fund Transfer" -> "transfer", "Services" -> "Service".
+const matchOption = (options, raw) => {
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const v = String(raw).trim().toLowerCase();
+  const found =
+    options.find((o) => String(o.value).toLowerCase() === v) ||
+    options.find((o) => String(o.text).toLowerCase() === v) ||
+    options.find(
+      (o) =>
+        v.startsWith(String(o.value).toLowerCase()) ||
+        String(o.value).toLowerCase().startsWith(v),
+    );
+  return found ? found.value : raw;
+};
+
+const emptyToUndef = (v) =>
+  v === undefined || v === null || v === "" || v === "--" ? undefined : v;
+
+const mapRequestToForm = (data) => {
+  const vendor = data?.vendor || {};
+  const branch = data?.branch || {};
+  return {
+    vendorName: vendor.vendorname || "",
+    panno: (vendor.panno || "").toUpperCase(),
+    cinno: emptyToUndef(vendor.cinno),
+    paymentTerms: Number(vendor.term_days) || 30,
+    msmeStatus: vendor.msme_status === "Y" ? "Y" : "N",
+    year: emptyToUndef(vendor.msme_year),
+    msmeId: emptyToUndef(vendor.msme_id),
+    type: matchOption(msmeTypeOptions, vendor.msme_type),
+    activity: matchOption(msmeActivityOptions, vendor.msme_activity),
+    msmeEffectiveFrom: emptyToUndef(vendor.msme_effective_from),
+    applicability: vendor.eInvoice === "Y" ? "Y" : "N",
+    dobApplicabilty: emptyToUndef(vendor.dateOfApplicability),
+    email: emptyToUndef(branch.email),
+    mobile: branch.mobile || "",
+    fax: emptyToUndef(branch.fax),
+    gstin: (branch.gstin || "").toUpperCase(),
+    branch: branch.branch || "",
+    state: branch.state
+      ? { label: branch.state_name || branch.state, value: branch.state }
+      : undefined,
+    city: branch.city || "",
+    pincode: branch.pincode || "",
+    address: branch.address || "",
+    transactionType: matchOption(
+      transactionTypeOptions,
+      branch.transaction_type,
+    ),
+    accountNo: branch.account_no || "",
+    ifsCode: (branch.ifs_code || "").toUpperCase(),
+    bankName: branch.bank_name || "",
+    bankBranch: branch.bank_branch || "",
+    ledgerCurrency: branch.ledger_currency || "",
+  };
+};
+
 const AddVendor = () => {
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const registrationId = searchParams.get("registration_id");
+  const [requestData, setRequestData] = useState(null);
+  const [requestWarnings, setRequestWarnings] = useState(null);
+  const [requestLoading, setRequestLoading] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
   const [loading, setLoading] = useState(false);
   const [asyncOptions, setAsyncOptions] = useState([]);
   const [files, setFiles] = useState([]);
@@ -141,6 +227,10 @@ const AddVendor = () => {
     setLoading(false);
     if (response.success) {
       showToast(response?.message, "success");
+      if (registrationId) {
+        navigate("/vendor/vendor-requests");
+        return;
+      }
       reset();
     } else {
       setShowSubmitConfirmModal(false);
@@ -192,6 +282,15 @@ const AddVendor = () => {
         dateOfApplicability:
           values.applicability === "Y" ? values.dobApplicabilty : "--",
         group: values.group,
+        ...(registrationId && {
+          registration_id: registrationId,
+          request_attachments: Object.fromEntries(
+            Object.entries(requestData?.attachments || {}).map(([k, v]) => [
+              k,
+              v?.url,
+            ]),
+          ),
+        }),
         documentName:
           uploadedFie && Array.isArray(uploadedFie)
             ? uploadedFie.map((r) => r.documentName)
@@ -222,12 +321,85 @@ const AddVendor = () => {
     setShowSubmitConfirmModal(formData);
   };
 
+  const applyRequestToForm = useCallback(
+    (data) => {
+      const values = mapRequestToForm(data);
+      if (values.state) {
+        setAsyncOptions([
+          { text: values.state.label, value: values.state.value },
+        ]);
+      }
+      addVendorForm.setFieldsValue(values);
+    },
+    [addVendorForm],
+  );
+
+  const fetchVendorRequest = useCallback(
+    async (id) => {
+      setRequestLoading(true);
+      try {
+        const res = await imsAxios.get(
+          `/vendor/vendor-requests/${encodeURIComponent(id)}`,
+        );
+        if (res?.success && res.data) {
+          setRequestData(res.data);
+          setRequestWarnings(res.warnings || null);
+          applyRequestToForm(res.data);
+        } else {
+          showToast(res?.message || "Unable to load vendor request", "error");
+        }
+      } finally {
+        setRequestLoading(false);
+      }
+    },
+    [applyRequestToForm, showToast],
+  );
+
   const reset = async () => {
     setShowSubmitConfirmModal(false);
+    setShowResetConfirmModal(false);
     addVendorForm.resetFields();
     setFiles([]);
     setIsValid(false);
+    if (requestData) applyRequestToForm(requestData);
   };
+
+  useEffect(() => {
+    if (registrationId) {
+      fetchVendorRequest(registrationId);
+    } else {
+      setRequestData(null);
+      setRequestWarnings(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registrationId]);
+
+  // Request API sends currency code (e.g. "INR"); map it to the currency option id.
+  useEffect(() => {
+    const code = requestData?.branch?.ledger_currency;
+    if (!code || currencies.length === 0) return;
+    const c = String(code).toLowerCase();
+    const match = currencies.find(
+      (o) =>
+        String(o.value).toLowerCase() === c ||
+        String(o.text).toLowerCase() === c ||
+        String(o.notes || "").toLowerCase().includes(c),
+    );
+    if (match) addVendorForm.setFieldValue("ledgerCurrency", match.value);
+  }, [requestData, currencies, addVendorForm]);
+
+  const duplicateVendors = requestWarnings?.possible_duplicate
+    ? Array.from(
+        new Map(
+          (requestWarnings.matched_vendors || []).map((v) => [
+            v.ven_register_id,
+            v,
+          ]),
+        ).values(),
+      )
+    : [];
+  const requestAttachments = Object.entries(requestData?.attachments || {})
+    .filter(([, v]) => v?.url || v?.preview_url);
   // useEffect(() => {
   //   // console.log("msmsStatus", msmsStatus);
   //   if (msmsStatus) {
@@ -291,6 +463,103 @@ const AddVendor = () => {
         layout="vertical"
         form={addVendorForm}
       >
+        {registrationId && (
+          <Spin spinning={requestLoading}>
+            <Card
+              size="small"
+              style={{ marginBottom: 12, borderColor: "#91caff" }}
+              styles={{ body: { padding: 12 } }}
+            >
+              <Row justify="space-between" align="middle" gutter={[8, 8]}>
+                <Col>
+                  <Space wrap>
+                    <Button
+                      size="small"
+                      icon={<ArrowLeftOutlined />}
+                      onClick={() => navigate("/vendor/vendor-requests")}
+                    >
+                      Back to Requests
+                    </Button>
+                    <Typography.Text strong>
+                      Processing vendor request
+                    </Typography.Text>
+                    <Tag color="blue" style={{ fontFamily: "monospace" }}>
+                      {registrationId}
+                    </Tag>
+                    {requestData?.status && (
+                      <Tag
+                        color={
+                          requestData.status === "PENDING"
+                            ? "gold"
+                            : requestData.status === "APPROVED"
+                              ? "green"
+                              : "red"
+                        }
+                      >
+                        {requestData.status}
+                      </Tag>
+                    )}
+                  </Space>
+                </Col>
+                <Col>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    Fields are pre-filled from the request. Review before
+                    submitting.
+                  </Typography.Text>
+                </Col>
+              </Row>
+              {duplicateVendors.length > 0 && (
+                <Alert
+                  style={{ marginTop: 10 }}
+                  type="warning"
+                  showIcon
+                  message="Possible duplicate vendor"
+                  description={
+                    <div>
+                      A vendor with the same PAN already exists:
+                      <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
+                        {duplicateVendors.map((v) => (
+                          <li key={v.ven_register_id}>
+                            <b>{v.ven_register_id}</b> - {v.ven_name} (
+                            {v.ven_pan_no})
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  }
+                />
+              )}
+            </Card>
+          </Spin>
+        )}
+        <Modal
+          title={previewDoc?.title}
+          open={!!previewDoc}
+          onCancel={() => setPreviewDoc(null)}
+          footer={
+            previewDoc?.url && (
+              <Button
+                icon={<ExportOutlined />}
+                href={previewDoc.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open in new tab
+              </Button>
+            )
+          }
+          width={900}
+          destroyOnClose
+        >
+          {previewDoc?.src && (
+            <iframe
+              title={previewDoc.title}
+              src={previewDoc.src}
+              style={{ width: "100%", height: "70vh", border: 0 }}
+              allow="autoplay"
+            />
+          )}
+        </Modal>
         <Modal
           title="Submit Confirm"
           open={showSubmitConfirmModal}
@@ -306,7 +575,11 @@ const AddVendor = () => {
           onOk={reset}
           onCancel={() => setShowResetConfirmModal(false)}
         >
-          <p>Are you sure you want to create this vendor?</p>
+          <p>
+            {requestData
+              ? "Reset all fields back to the submitted request values?"
+              : "Are you sure you want to reset the form?"}
+          </p>
         </Modal>
         <Row gutter={16}>
           <Col span={4}>
@@ -768,6 +1041,58 @@ const AddVendor = () => {
             </Descriptions>
           </Col>
           <Col span={20}>
+            {requestAttachments.length > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                <Typography.Text strong style={{ fontSize: 13 }}>
+                  Documents submitted with request
+                </Typography.Text>
+                <Row gutter={[12, 12]} style={{ marginTop: 8 }}>
+                  {requestAttachments.map(([key, doc]) => {
+                    const title = REQUEST_DOC_LABELS[key] || key;
+                    return (
+                      <Col key={key} xs={24} sm={12} lg={6}>
+                        <Card size="small" styles={{ body: { padding: 10 } }}>
+                          <Space
+                            style={{ width: "100%", justifyContent: "space-between" }}
+                          >
+                            <Space>
+                              <FilePdfOutlined
+                                style={{ fontSize: 20, color: "#d4380d" }}
+                              />
+                              <Typography.Text>{title}</Typography.Text>
+                            </Space>
+                            <Space size={4}>
+                              <Button
+                                size="small"
+                                icon={<EyeOutlined />}
+                                onClick={() =>
+                                  setPreviewDoc({
+                                    title,
+                                    src: doc.preview_url || doc.url,
+                                    url: doc.url || doc.preview_url,
+                                  })
+                                }
+                              />
+                              <Button
+                                size="small"
+                                icon={<ExportOutlined />}
+                                href={doc.url || doc.preview_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              />
+                            </Space>
+                          </Space>
+                        </Card>
+                      </Col>
+                    );
+                  })}
+                </Row>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  These are linked to the vendor automatically. Upload below
+                  only if you need to add extra documents.
+                </Typography.Text>
+              </div>
+            )}
             <Row gutter={16}>
               <Col span={24}>
                 <div style={{ flex: 1 }}>
