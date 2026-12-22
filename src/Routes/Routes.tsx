@@ -37,6 +37,7 @@ import {
   HsnMap,
   Vendor,
   AddVendor,
+  VendorRequests,
   RmtoRm,
   JwToJw,
   JwToJwViewTransaction,
@@ -362,6 +363,10 @@ const Routes = [
   {
     path: "/create-vendor",
     main: () => <AddVendor />,
+  },
+  {
+    path: "/vendor/vendor-requests",
+    main: () => <VendorRequests />,
   },
   // {
   //   path: "/branch-edit/:id",

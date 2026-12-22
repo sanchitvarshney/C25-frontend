@@ -1,0 +1,62 @@
+/* Scoped fixes for the search box: global index.css styles only the inner
+   <input> (yellow focus, 2px border, zero affix padding on small screens),
+   which makes the box look split. Style the whole wrapper as one field. */
+.vendor-request-search .ant-input-affix-wrapper {
+  height: 34px;
+  padding: 4px 11px !important;
+  border: 1px solid #d9d9d9 !important;
+  border-right: 0 !important;
+  border-radius: 6px 0 0 6px !important;
+  background-color: #fff !important;
+  box-shadow: none !important;
+}
+
+.vendor-request-search .ant-input-affix-wrapper:hover {
+  border-color: #0d9489 !important;
+}
+
+.vendor-request-search .ant-input-affix-wrapper-focused,
+.vendor-request-search .ant-input-affix-wrapper:focus-within {
+  border-color: #0d9489 !important;
+  background-color: #ffffce !important;
+  box-shadow: 0 0 0 2px rgba(13, 148, 137, 0.15) !important;
+}
+
+.vendor-request-search .ant-input-affix-wrapper .ant-input,
+.vendor-request-search .ant-input-affix-wrapper .ant-input:focus,
+.vendor-request-search .ant-input-affix-wrapper .ant-input:focus-visible {
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.vendor-request-search .ant-input-search-button {
+  height: 34px !important;
+  border-radius: 0 6px 6px 0 !important;
+  background-color: #0d9489 !important;
+  border-color: #0d9489 !important;
+  color: #fff !important;
+}
+
+.vendor-request-search .ant-input-search-button:hover {
+  background-color: #0b7d74 !important;
+  border-color: #0b7d74 !important;
+}
+
+/* Status tabs: active tab takes the colour of its status (set via --vr-* vars). */
+.vendor-request-tabs.ant-segmented {
+  padding: 3px;
+  background-color: #f0f2f5;
+}
+
+.vendor-request-tabs .ant-segmented-item-selected,
+.vendor-request-tabs .ant-segmented-thumb {
+  background-color: var(--vr-main) !important;
+  color: #fff !important;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.vendor-request-tabs .ant-segmented-item:not(.ant-segmented-item-selected):hover {
+  color: var(--vr-main) !important;
+}
